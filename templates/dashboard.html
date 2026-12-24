@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · PopFlo{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Cycle Ring -->
+<section class="card hero-card">
+  <div class="ring-wrap">
+    <svg class="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="ring-track" cx="100" cy="100" r="90"></circle>
+      <circle
+        class="ring-progress {% if analytics.mode == 'perimenopause' %}peri{% endif %}"
+        cx="100" cy="100" r="90"
+        stroke-dasharray="{{ analytics.ring_dasharray }}"
+        stroke-dashoffset="{{ analytics.ring_dashoffset }}"
+      ></circle>
+    </svg>
+    <div class="ring-center">
+      {% if analytics.mode == 'perimenopause' %}
+        <span class="ring-kicker">Days Since Last</span>
+        <span class="ring-value">{% if analytics.days_since_last is not None %}{{ analytics.days_since_last }}{% else %}—{% endif %}</span>
+        <span class="ring-sub">Variability focus</span>
+      {% else %}
+        <span class="ring-kicker">{% if analytics.cycle_day %}Cycle Day{% else %}Get Started{% endif %}</span>
+        <span class="ring-value">{% if analytics.cycle_day %}{{ analytics.cycle_day }}{% else %}—{% endif %}</span>
+        <span class="ring-sub">{{ analytics.phase_name }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <p style="font-size:0.93rem; color:var(--text); max-width:460px; margin:0 auto 6px;">
+    <strong>{{ analytics.phase_name }}:</strong> {{ analytics.phase_tip }}
+  </p>
+
+  {% if analytics.forecast.ready %}
+    <div class="forecast-strip">
+      <div class="stat-tile">
+        <span class="label">Next Period</span>
+        <span class="val">
+          {% if analytics.forecast.next_period_start %}
+            {{ analytics.forecast.next_period_start|date:"M d" }}
+          {% else %}—{% endif %}
+        </span>
+      </div>
+      <div class="stat-tile">
+        <span class="label">Window</span>
+        <span class="val">±{{ analytics.forecast.spread_days }}d</span>
+      </div>
+      <div class="stat-tile">
+        <span class="label">{% if analytics.mode == 'perimenopause' %}3-Cycle SD{% else %}Fertile{% endif %}</span>
+        <span class="val" style="font-size:0.86rem;">
+          {% if analytics.mode == 'perimenopause' %}
+            {% if analytics.forecast.rolling_3_std %}{{ analytics.forecast.rolling_3_std }}d{% else %}—{% endif %}
+          {% else %}
+            {{ analytics.fertile_status }}
+          {% endif %}
+        </span>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:10px; margin-bottom:0; font-size:0.82rem;">
+      {{ analytics.forecast.variability_note }}
+      {% if analytics.forecast.rolling_3_std %} · Rolling 3-cycle std: {{ analytics.forecast.rolling_3_std }}d{% endif %}
+      {% if analytics.forecast.outliers %} · Outliers flagged: {{ analytics.forecast.outliers|join:", " }}d{% endif %}
+    </p>
+  {% else %}
+    <div class="msg info" style="margin-top:12px; margin-bottom:0;">
+      {{ analytics.forecast.message }}
+    </div>
+  {% endif %}
+
+  <div class="hero-actions">
+    <button type="button" class="btn btn-primary" id="open-period-modal">+ Log Period</button>
+    <a href="#daily-checkin-card" class="btn btn-secondary">Daily Check-In</a>
+  </div>
+</section>
+
+<!-- Perimenopause Symptom Focus -->
+{% if analytics.mode == 'perimenopause' %}
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Perimenopause Focus Symptoms</h2>
+    <span class="badge sage">Tracked</span>
+  </div>
+  <div class="focus-grid">
+    {% for item in analytics.peri_focus_stats %}
+      <div class="focus-item">
+        <span style="font-weight:600; font-size:0.9rem;">{{ item.label }}</span>
+        <span class="badge {% if item.count > 0 %}sage{% endif %}">{{ item.count }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- One-Tap Daily Check-In -->
+<section class="card" id="daily-checkin-card">
+  <div class="card-header">
+    <h2 class="card-title">Daily Check-In</h2>
+    <span class="muted">{{ today|date:"M d, Y" }}</span>
+  </div>
+  <form method="post" action="{% url 'daily_checkin' %}">
+    {% csrf_token %}
+    <input type="hidden" name="date" value="{{ today_iso }}">
+    <input type="hidden" name="next" value="{% url 'dashboard' %}">
+
+    <div class="field">
+      <label>Flow (optional)</label>
+      <div class="chip-group">
+        {% for val, label in flow_choices %}
+          <input class="chip-input" type="radio" id="flow-{{ val }}" name="flow" value="{{ val }}" {% if today_log and today_log.flow == val %}checked{% endif %}>
+          <label class="chip-label" for="flow-{{ val }}">{{ label }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Mood</label>
+      <div class="chip-group">
+        {% for val, label in mood_choices %}
+          <input class="chip-input" type="radio" id="mood-{{ val }}" name="mood" value="{{ val }}" {% if today_log and today_log.mood == val %}checked{% endif %}>
+          <label class="chip-label" for="mood-{{ val }}">{{ label }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Symptoms</label>
+      <div class="chip-group">
+        {% for val, label in symptom_choices %}
+          <input class="chip-input" type="checkbox" id="sym-{{ val }}" name="symptoms" value="{{ val }}" {% if val in today_symptoms %}checked{% endif %}>
+          <label class="chip-label {% if val == 'hot_flashes' or val == 'night_sweats' or val == 'sleep_disruption' or val == 'joint_aches' %}peri-tag{% endif %}" for="sym-{{ val }}">{{ label }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Energy Level (1–5)</label>
+      <div class="chip-group">
+        {% for lvl in "12345" %}
+          <input class="chip-input" type="radio" id="energy-{{ lvl }}" name="energy_level" value="{{ lvl }}" {% if today_log and today_log.energy_level|stringformat:"s" == lvl %}checked{% endif %}>
+          <label class="chip-label" for="energy-{{ lvl }}">{{ lvl }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-sage btn-block">Save Today's Check-In</button>
+  </form>
+</section>
+
+<!-- Cycle Trend Chart -->
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Cycle Length Trend</h2>
+    <span class="muted">{% if analytics.mode == 'standard' %}21–35d band{% else %}15–180d range{% endif %}</span>
+  </div>
+  {% if analytics.trend_chart.lengths %}
+    <div class="chart-box">
+      <canvas id="cycleTrendChart"></canvas>
+    </div>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">Log at least 2 period start dates to chart your cycle lengths.</p>
+  {% endif %}
+</section>
+
+<!-- Symptom Frequency Chart -->
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Symptom Frequency</h2>
+    <span class="muted">All logged days</span>
+  </div>
+  {% if analytics.symptom_chart.counts %}
+    <div class="chart-box">
+      <canvas id="symptomChart"></canvas>
+    </div>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">Check in with your symptoms above to spot recurring patterns.</p>
+  {% endif %}
+
+  {% if analytics.recurring_by_phase %}
+    <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+      <p style="font-size:0.84rem; font-weight:700; color:var(--burgundy); margin-bottom:8px;">Recurring Symptoms by Phase</p>
+      {% for row in analytics.recurring_by_phase %}
+        <div style="margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:0.85rem; font-weight:600;">{{ row.phase }}</span>
+          <div class="pill-list">
+            {% for s in row.symptoms %}
+              <span class="badge">{{ s.label }} ({{ s.count }})</span>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<!-- 6-Month Doctor Visit Summary -->
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">6-Month Doctor Visit Summary</h2>
+    <span class="badge">{{ analytics.doctor_summary.date_from|date:"M Y" }} – {{ analytics.doctor_summary.date_to|date:"M Y" }}</span>
+  </div>
+  <div class="summary-grid">
+    <div class="summary-box">
+      <span class="k">Periods Logged</span>
+      <span class="v">{{ analytics.doctor_summary.period_count }}</span>
+    </div>
+    <div class="summary-box">
+      <span class="k">Avg Period Length</span>
+      <span class="v">{% if analytics.doctor_summary.avg_period_length %}{{ analytics.doctor_summary.avg_period_length }}d{% else %}—{% endif %}</span>
+    </div>
+    <div class="summary-box">
+      <span class="k">Cycle Range</span>
+      <span class="v">
+        {% if analytics.doctor_summary.min_cycle %}
+          {{ analytics.doctor_summary.min_cycle }}–{{ analytics.doctor_summary.max_cycle }}d
+        {% else %}—{% endif %}
+      </span>
+    </div>
+    <div class="summary-box">
+      <span class="k">Long / Skipped (&gt;40d)</span>
+      <span class="v">{{ analytics.doctor_summary.skipped_or_long_count }}</span>
+    </div>
+  </div>
+  <p class="muted" style="font-size:0.86rem; margin-bottom:6px;">
+    <strong>Heavy flow periods:</strong> {{ analytics.doctor_summary.heavy_flow_count }}
+    {% if analytics.doctor_summary.top_mood %} · <strong>Common mood:</strong> {{ analytics.doctor_summary.top_mood }}{% endif %}
+    {% if analytics.doctor_summary.avg_energy %} · <strong>Avg energy:</strong> {{ analytics.doctor_summary.avg_energy }}/5{% endif %}
+  </p>
+  {% if analytics.doctor_summary.top_symptoms %}
+    <div class="pill-list">
+      {% for s in analytics.doctor_summary.top_symptoms %}
+        <span class="badge sage">{{ s.label }}: {{ s.count }}×</span>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">No symptoms recorded in the last 6 months yet.</p>
+  {% endif %}
+</section>
+
+<!-- Log Period Modal -->
+<div class="modal-backdrop" id="period-modal" role="dialog" aria-modal="true" aria-labelledby="period-modal-title">
+  <div class="modal-sheet">
+    <div class="card-header">
+      <h2 class="card-title" id="period-modal-title">Log Period</h2>
+      <button type="button" class="btn btn-secondary btn-sm" id="close-period-modal">Close</button>
+    </div>
+    <form method="post" action="{% url 'log_period' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'dashboard' %}">
+      <div class="form-grid">
+        <div class="field">
+          <label for="lp-start">Start Date</label>
+          <input id="lp-start" type="date" name="start_date" value="{{ today_iso }}" max="{{ today_iso }}" required>
+        </div>
+        <div class="field">
+          <label for="lp-end">End Date (optional)</label>
+          <input id="lp-end" type="date" name="end_date" max="{{ today_iso }}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="lp-flow">Flow</label>
+        <select id="lp-flow" name="flow">
+          {% for val, label in flow_choices %}
+            <option value="{{ val }}" {% if val == 'medium' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="lp-notes">Notes (optional)</label>
+        <textarea id="lp-notes" name="notes" rows="2" placeholder="Spotting, pain level, travel..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Period</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const modal = document.getElementById("period-modal");
+  document.getElementById("open-period-modal").addEventListener("click", () => modal.classList.add("open"));
+  document.getElementById("close-period-modal").addEventListener("click", () => modal.classList.remove("open"));
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+  const trendData = {{ trend_chart_json|safe }};
+  const symptomData = {{ symptom_chart_json|safe }};
+
+  const normalBandPlugin = {
+    id: "normalBand",
+    beforeDraw(chart) {
+      if (!trendData.show_normal_band) return;
+      const { ctx, chartArea, scales: { y } } = chart;
+      if (!chartArea || !y) return;
+      const top = y.getPixelForValue(35);
+      const bottom = y.getPixelForValue(21);
+      ctx.save();
+      ctx.fillStyle = "rgba(111, 133, 120, 0.14)";
+      ctx.fillRect(chartArea.left, Math.max(top, chartArea.top), chartArea.right - chartArea.left, Math.min(bottom, chartArea.bottom) - Math.max(top, chartArea.top));
+      ctx.restore();
+    }
+  };
+
+  if (document.getElementById("cycleTrendChart") && trendData.lengths.length) {
+    new Chart(document.getElementById("cycleTrendChart"), {
+      type: "line",
+      data: {
+        labels: trendData.labels,
+        datasets: [{
+          label: "Cycle Length (days)",
+          data: trendData.lengths,
+          borderColor: "#5A1E2B",
+          backgroundColor: "rgba(90, 30, 43, 0.12)",
+          pointBackgroundColor: trendData.outliers.map((o) => o ? "#B87D7B" : "#5A1E2B"),
+          pointRadius: trendData.outliers.map((o) => o ? 7 : 5),
+          tension: 0.3,
+          fill: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: {
+            suggestedMin: 18,
+            suggestedMax: 38,
+            grid: { color: "rgba(46, 34, 36, 0.06)" }
+          },
+          x: { grid: { display: false } }
+        }
+      },
+      plugins: [normalBandPlugin]
+    });
+  }
+
+  if (document.getElementById("symptomChart") && symptomData.counts.length) {
+    new Chart(document.getElementById("symptomChart"), {
+      type: "bar",
+      data: {
+        labels: symptomData.labels,
+        datasets: [{
+          label: "Days logged",
+          data: symptomData.counts,
+          backgroundColor: "#B87D7B",
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "rgba(46, 34, 36, 0.06)" } },
+          y: { grid: { display: false } }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

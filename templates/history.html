@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}History &amp; Settings · PopFlo{% endblock %}
+
+{% block content %}
+<!-- Monthly Calendar -->
+<section class="card">
+  <div class="card-header">
+    <a class="btn btn-secondary btn-sm" href="?year={{ calendar.prev_year }}&month={{ calendar.prev_month }}">&larr; Prev</a>
+    <h2 class="card-title">{{ calendar.month_name }}</h2>
+    <a class="btn btn-secondary btn-sm" href="?year={{ calendar.next_year }}&month={{ calendar.next_month }}">Next &rarr;</a>
+  </div>
+  <div class="cal-grid">
+    <div class="cal-dow">Sun</div>
+    <div class="cal-dow">Mon</div>
+    <div class="cal-dow">Tue</div>
+    <div class="cal-dow">Wed</div>
+    <div class="cal-dow">Thu</div>
+    <div class="cal-dow">Fri</div>
+    <div class="cal-dow">Sat</div>
+    {% for week in calendar.weeks %}
+      {% for cell in week %}
+        <div class="cal-day {% if not cell.in_month %}out{% endif %} {% if cell.status %}{{ cell.status }}{% endif %} {% if cell.is_today %}today{% endif %}">
+          {{ cell.day }}
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  <div class="cal-legend">
+    <span><span class="legend-dot" style="background:var(--burgundy);"></span>Logged period</span>
+    <span><span class="legend-dot" style="background:var(--rose);"></span>Predicted</span>
+    {% if analytics.mode == 'standard' %}
+      <span><span class="legend-dot" style="background:var(--sage);"></span>Ovulation window</span>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Past Cycles (Edit / Delete) -->
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Past Cycles</h2>
+    <span class="muted">{{ cycles|length }} logged</span>
+  </div>
+  {% if cycles %}
+    {% for c in cycles %}
+      <div class="cycle-item">
+        <div class="cycle-row">
+          <div>
+            <strong>{{ c.start_date|date:"M d, Y" }}</strong>
+            {% if c.end_date %} – {{ c.end_date|date:"M d" }}{% endif %}
+            <div class="muted">{{ c.period_length }} day{{ c.period_length|pluralize }} · {{ c.get_flow_display }}</div>
+          </div>
+          <form method="post" action="{% url 'delete_cycle' c.pk %}" onsubmit="return confirm('Delete this cycle entry?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </form>
+        </div>
+        {% if c.notes %}
+          <p class="muted" style="margin:6px 0 0;">{{ c.notes }}</p>
+        {% endif %}
+        <details style="margin-top:4px;">
+          <summary>Edit entry</summary>
+          <form method="post" action="{% url 'edit_cycle' c.pk %}" style="margin-top:8px;">
+            {% csrf_token %}
+            <div class="form-grid">
+              <div class="field">
+                <label>Start Date</label>
+                <input type="date" name="start_date" value="{{ c.start_date|date:'Y-m-d' }}" required>
+              </div>
+              <div class="field">
+                <label>End Date</label>
+                <input type="date" name="end_date" value="{% if c.end_date %}{{ c.end_date|date:'Y-m-d' }}{% endif %}">
+              </div>
+            </div>
+            <div class="field">
+              <label>Flow</label>
+              <select name="flow">
+                {% for val, label in flow_choices %}
+                  <option value="{{ val }}" {% if c.flow == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label>Notes</label>
+              <input type="text" name="notes" value="{{ c.notes }}" placeholder="Optional note">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+          </form>
+        </details>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted" style="margin-bottom:0;">No periods logged yet. Use Quick Add below to enter past dates.</p>
+  {% endif %}
+</section>
+
+<!-- Quick Add Past Cycles (Bulk) -->
+<section class="card">
+  <div class="card-header" style="flex-wrap:wrap; align-items:center;">
+    <h2 class="card-title">Quick Add Past Cycles</h2>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <label for="history-months-select" class="muted" style="margin:0; font-weight:600; white-space:nowrap;">How many months?</label>
+      <select id="history-months-select" style="width:auto; min-width:68px; min-height:44px; padding:8px 12px;">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+  </div>
+  <p class="muted">Enter up to 5 past period start/end dates at once to improve your forecast.</p>
+  <form method="post" action="{% url 'bulk_cycles' %}">
+    {% csrf_token %}
+    {% for _ in bulk_rows %}
+      <div class="bulk-row" data-bulk-row {% if forloop.counter > 1 %}style="display:none;"{% endif %}>
+        <input type="date" name="bulk_start" max="{{ today_iso }}" aria-label="Start date">
+        <input type="date" name="bulk_end" max="{{ today_iso }}" aria-label="End date">
+        <select name="bulk_flow" aria-label="Flow">
+          {% for val, label in flow_choices %}
+            <option value="{{ val }}" {% if val == 'medium' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-secondary btn-block" style="margin-top:8px;">Add Past Cycles</button>
+  </form>
+</section>
+
+<!-- Edit Profile & Tracking Mode -->
+<section class="card">
+  <h2 class="card-title">Profile &amp; Tracking Mode</h2>
+  <form method="post" action="{% url 'update_profile' %}">
+    {% csrf_token %}
+    <div class="field">
+      <label for="prof-name">Display Name</label>
+      <input id="prof-name" type="text" name="display_name" value="{{ profile.display_name }}">
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="prof-age">Age</label>
+        <input id="prof-age" type="number" name="age" min="10" max="100" value="{{ profile.age|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="prof-height">Height (cm)</label>
+        <input id="prof-height" type="number" step="0.1" name="height_cm" min="80" max="250" value="{{ profile.height_cm|default:'' }}">
+      </div>
+    </div>
+    <div class="field">
+      <label for="prof-mode">Tracking Mode</label>
+      <select id="prof-mode" name="tracking_mode">
+        {% for val, label in mode_choices %}
+          <option value="{{ val }}" {% if profile.tracking_mode == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Save Profile</button>
+  </form>
+</section>
+
+<!-- Export & Logout -->
+<section class="card">
+  <h2 class="card-title">Your Data</h2>
+  <p class="muted">Download your personal cycle and daily log history as a CSV file anytime.</p>
+  <div class="hero-actions" style="margin-top:8px;">
+    <a href="{% url 'export_csv' %}" class="btn btn-sage">Export CSV</a>
+    <a href="{% url 'logout' %}" class="btn btn-secondary">Log Out</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const monthsSelect = document.getElementById("history-months-select");
+  const bulkRows = document.querySelectorAll("[data-bulk-row]");
+  function updateBulkRows() {
+    const count = parseInt(monthsSelect.value, 10) || 1;
+    bulkRows.forEach((row, idx) => {
+      if (idx < count) {
+        row.style.display = "";
+      } else {
+        row.style.display = "none";
+        row.querySelectorAll('input[type="date"]').forEach((input) => {
+          input.value = "";
+        });
+      }
+    });
+  }
+  if (monthsSelect && bulkRows.length) {
+    monthsSelect.addEventListener("change", updateBulkRows);
+    updateBulkRows();
+  }
+</script>
+{% endblock %}

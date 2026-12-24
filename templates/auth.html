@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Sign In · PopFlo{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div style="text-align:center; margin-bottom:20px;">
+    <div class="brand" style="justify-content:center; font-size:1.6rem;">
+      <span class="brand-dot" style="width:40px;height:40px;font-size:1.1rem;">P</span>
+      <span>PopFlo</span>
+    </div>
+    <p class="muted" style="margin-top:6px;">Private period &amp; perimenopause tracking, built just for you.</p>
+  </div>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn {% if active_tab == 'signin' or active_tab == 'forgot' or active_tab == 'verify' %}active{% endif %}" data-tab="signin">Sign In</button>
+      <button type="button" class="tab-btn {% if active_tab == 'signup' %}active{% endif %}" data-tab="signup">Sign Up</button>
+    </div>
+
+    <!-- Sign In -->
+    <section id="pane-signin" {% if active_tab != 'signin' %}style="display:none;"{% endif %}>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="signin">
+        <div class="field">
+          <label for="signin-id">Username or Email</label>
+          <input id="signin-id" type="text" name="identifier" autocomplete="username" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="signin-pw">Password</label>
+          <input id="signin-pw" type="password" name="password" autocomplete="current-password" required placeholder="Enter password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+      <div style="text-align:center; margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="show-forgot">Forgot password? Email a 6-digit code</button>
+      </div>
+    </section>
+
+    <!-- Sign Up -->
+    <section id="pane-signup" {% if active_tab != 'signup' %}style="display:none;"{% endif %}>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="signup">
+        <div class="field">
+          <label for="signup-name">Display Name</label>
+          <input id="signup-name" type="text" name="display_name" placeholder="How should we greet you?">
+        </div>
+        <div class="field">
+          <label for="signup-user">Username</label>
+          <input id="signup-user" type="text" name="username" autocomplete="username" required placeholder="choose_a_username">
+        </div>
+        <div class="field">
+          <label for="signup-email">Email</label>
+          <input id="signup-email" type="email" name="email" autocomplete="email" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="signup-pw">Password (6+ chars)</label>
+          <input id="signup-pw" type="password" name="password" autocomplete="new-password" minlength="6" required placeholder="Create password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Private Account</button>
+      </form>
+    </section>
+
+    <!-- Forgot Password -> Request OTP -->
+    <section id="pane-forgot" {% if active_tab != 'forgot' %}style="display:none;"{% endif %}>
+      <h3 class="card-title" style="margin-bottom:6px;">Reset or Sign In with Email Code</h3>
+      <p class="muted">We'll email a single-use 6-digit code valid for 5 minutes.</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="request_otp">
+        <div class="field">
+          <label for="otp-id">Account Email or Username</label>
+          <input id="otp-id" type="text" name="otp_identifier" required placeholder="you@example.com">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Send 6-Digit Code</button>
+      </form>
+      <div style="text-align:center; margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm back-signin">Back to Sign In</button>
+      </div>
+    </section>
+
+    <!-- Verify OTP -->
+    <section id="pane-verify" {% if active_tab != 'verify' %}style="display:none;"{% endif %}>
+      <h3 class="card-title" style="margin-bottom:6px;">Enter Your 6-Digit Code</h3>
+      <p class="muted">Expires in 5 minutes · up to 5 attempts. You can also set a new password below (optional).</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="verify_otp">
+        <div class="field">
+          <label for="verify-email">Email</label>
+          <input id="verify-email" type="email" name="otp_email" value="{{ otp_email }}" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="verify-code">6-Digit Code</label>
+          <input id="verify-code" type="text" name="otp_code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" style="letter-spacing:0.3em; font-weight:700; text-align:center;">
+        </div>
+        <div class="field">
+          <label for="verify-newpw">New Password (optional)</label>
+          <input id="verify-newpw" type="password" name="new_password" autocomplete="new-password" placeholder="Leave blank to just sign in">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Verify &amp; Continue</button>
+      </form>
+      <div style="text-align:center; margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm back-signin">Back to Sign In</button>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const panes = ["signin", "signup", "forgot", "verify"];
+  function showPane(name) {
+    panes.forEach((p) => {
+      const el = document.getElementById("pane-" + p);
+      if (el) el.style.display = (p === name) ? "block" : "none";
+    });
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      const t = btn.dataset.tab;
+      btn.classList.toggle("active", t === name || (t === "signin" && (name === "forgot" || name === "verify")));
+    });
+  }
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => showPane(btn.dataset.tab));
+  });
+  const forgotBtn = document.getElementById("show-forgot");
+  if (forgotBtn) forgotBtn.addEventListener("click", () => showPane("forgot"));
+  document.querySelectorAll(".back-signin").forEach((b) => b.addEventListener("click", () => showPane("signin")));
+</script>
+{% endblock %}

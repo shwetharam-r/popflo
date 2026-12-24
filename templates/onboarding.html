@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Welcome · PopFlo{% endblock %}
+
+{% block content %}
+<div class="auth-wrap" style="max-width:560px;">
+  <div style="text-align:center; margin-bottom:18px;">
+    <div class="brand" style="justify-content:center; font-size:1.5rem;">
+      <span class="brand-dot" style="width:36px;height:36px;">P</span>
+      <span>Welcome to PopFlo</span>
+    </div>
+    <p class="muted" style="margin-top:6px;">Personalize your tracking in under a minute. Everything stays private to your account.</p>
+  </div>
+
+  <div class="card">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save">
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="onb-age">Age (optional)</label>
+          <input id="onb-age" type="number" name="age" min="10" max="100" value="{{ profile.age|default:'' }}" placeholder="e.g. 32">
+        </div>
+        <div class="field">
+          <label for="onb-height">Height in cm (optional)</label>
+          <input id="onb-height" type="number" step="0.1" name="height_cm" min="80" max="250" value="{{ profile.height_cm|default:'' }}" placeholder="e.g. 165">
+        </div>
+      </div>
+
+      <div id="peri-suggest" class="suggestion-banner">
+        Based on your age (45+), we've suggested <strong>Perimenopause</strong> mode so skipped or wider cycles are tracked as natural patterns. You can switch anytime.
+      </div>
+
+      <div class="field">
+        <label for="onb-mode">Tracking Mode</label>
+        <select id="onb-mode" name="tracking_mode">
+          <option value="standard" {% if profile.tracking_mode == 'standard' %}selected{% endif %}>Standard Cycle (phases, fertile window, 15–90d gaps)</option>
+          <option value="perimenopause" {% if profile.tracking_mode == 'perimenopause' %}selected{% endif %}>Perimenopause (variability focus, 15–180d gaps)</option>
+        </select>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;">
+
+      <div class="card-header" style="flex-wrap:wrap; align-items:center;">
+        <h3 class="card-title">Past Period Dates (optional)</h3>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="onboarding-months-select" class="muted" style="margin:0; font-weight:600; white-space:nowrap;">How many months?</label>
+          <select id="onboarding-months-select" style="width:auto; min-width:68px; min-height:44px; padding:8px 12px;">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+      </div>
+      <p class="muted">Add recent periods to unlock personalized cycle insights right away, or leave blank and skip.</p>
+
+      {% for _ in bulk_rows %}
+        <div class="bulk-row" data-bulk-row {% if forloop.counter > 1 %}style="display:none;"{% endif %}>
+          <input type="date" name="bulk_start" max="{{ today_iso }}" aria-label="Period start date">
+          <input type="date" name="bulk_end" max="{{ today_iso }}" aria-label="Period end date">
+          <select name="bulk_flow" aria-label="Flow">
+            {% for val, label in flow_choices %}
+              <option value="{{ val }}" {% if val == 'medium' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endfor %}
+
+      <div style="display:grid; grid-template-columns:1fr; gap:10px; margin-top:16px;">
+        <button type="submit" class="btn btn-primary btn-block">Save &amp; Go to Dashboard</button>
+      </div>
+    </form>
+
+    <form method="post" style="margin-top:10px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="skip">
+      <button type="submit" class="btn btn-secondary btn-block">Skip for now</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const ageInput = document.getElementById("onb-age");
+  const modeSelect = document.getElementById("onb-mode");
+  const banner = document.getElementById("peri-suggest");
+  if (ageInput && modeSelect && banner) {
+    ageInput.addEventListener("input", () => {
+      const val = parseInt(ageInput.value, 10);
+      if (!Number.isNaN(val) && val >= 45) {
+        modeSelect.value = "perimenopause";
+        banner.classList.add("show");
+      } else {
+        banner.classList.remove("show");
+      }
+    });
+  }
+
+  const monthsSelect = document.getElementById("onboarding-months-select");
+  const bulkRows = document.querySelectorAll("[data-bulk-row]");
+  function updateBulkRows() {
+    const count = parseInt(monthsSelect.value, 10) || 1;
+    bulkRows.forEach((row, idx) => {
+      if (idx < count) {
+        row.style.display = "";
+      } else {
+        row.style.display = "none";
+        row.querySelectorAll('input[type="date"]').forEach((input) => {
+          input.value = "";
+        });
+      }
+    });
+  }
+  if (monthsSelect && bulkRows.length) {
+    monthsSelect.addEventListener("change", updateBulkRows);
+    updateBulkRows();
+  }
+</script>
+{% endblock %}
