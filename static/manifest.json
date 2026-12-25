@@ -9,16 +9,24 @@
   "theme_color": "#5A1E2B",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%235A1E2B'/%3E%3Ccircle cx='96' cy='96' r='52' fill='none' stroke='%23F6EFE6' stroke-width='16'/%3E%3Ccircle cx='96' cy='96' r='20' fill='%23B87D7B'/%3E%3C/svg%3E",
+      "src": "/static/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%235A1E2B'/%3E%3Ccircle cx='256' cy='256' r='136' fill='none' stroke='%23F6EFE6' stroke-width='42'/%3E%3Ccircle cx='256' cy='256' r='54' fill='%23B87D7B'/%3E%3C/svg%3E",
+      "src": "/static/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/"
 }
