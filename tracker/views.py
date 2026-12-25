@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from tracker.analytics import build_dashboard_analytics
+from tracker.brevo import send_otp_email
 from tracker.models import (
     FLOW_CHOICES,
     MOOD_CHOICES,
@@ -187,18 +188,7 @@ def auth_view(request):
                 ).first()
                 if matched and matched.email:
                     _, code = EmailOTP.issue_for_user(matched)
-                    send_mail(
-                        subject="Your PopFlo One-Time Login Code",
-                        message=(
-                            f"Hi {matched.first_name or matched.username},\n\n"
-                            f"Your 6-digit PopFlo verification code is: {code}\n"
-                            "It expires in 5 minutes and can be used once.\n\n"
-                            "If you did not request this, you can safely ignore this email."
-                        ),
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[matched.email],
-                        fail_silently=False,
-                    )
+                    send_otp_email(matched.email, code)
                     otp_email = matched.email
                 else:
                     otp_email = identifier
