@@ -31,6 +31,8 @@ from tracker.models import (
 )
 
 User = get_user_model()
+import logging
+logger = logging.getLogger(__name__)
 
 
 def _get_or_create_profile(user) -> UserProfile:
@@ -179,35 +181,38 @@ def auth_view(request):
         elif action == "request_otp":
             active_tab = "forgot"
             identifier = (request.POST.get("otp_identifier") or "").strip()
-            matched = User.objects.filter(
-                Q(email__iexact=identifier) | Q(username__iexact=identifier)
-            ).first()
-            if matched and matched.email:
-                _, code = EmailOTP.issue_for_user(matched)
-                send_mail(
-                    subject="Your PopFlo One-Time Login Code",
-                    message=(
-                        f"Hi {matched.first_name or matched.username},\n\n"
-                        f"Your 6-digit PopFlo verification code is: {code}\n"
-                        f"It expires in 5 minutes and can be used once.\n\n"
-                        "If you did not request this, you can safely ignore this email."
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[matched.email],
-                    fail_silently=False,
-                )
-                request.session["otp_reset_email"] = matched.email
-                otp_email = matched.email
-            else:
-                # Generic response to avoid account enumeration
-                request.session["otp_reset_email"] = identifier
-                otp_email = identifier
+            try:
+                matched = User.objects.filter(
+                    Q(email__iexact=identifier) | Q(username__iexact=identifier)
+                ).first()
+                if matched and matched.email:
+                    _, code = EmailOTP.issue_for_user(matched)
+                    send_mail(
+                        subject="Your PopFlo One-Time Login Code",
+                        message=(
+                            f"Hi {matched.first_name or matched.username},\n\n"
+                            f"Your 6-digit PopFlo verification code is: {code}\n"
+                            "It expires in 5 minutes and can be used once.\n\n"
+                            "If you did not request this, you can safely ignore this email."
+                        ),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[matched.email],
+                        fail_silently=False,
+                    )
+                    otp_email = matched.email
+                else:
+                    otp_email = identifier
 
-            active_tab = "verify"
-            messages.info(
-                request,
-                "If an account matches that email, a 6-digit code has been sent (valid for 5 minutes).",
-            )
+                request.session["otp_reset_email"] = otp_email
+                active_tab = "verify"
+                messages.info(
+                    request,
+                    "If an account matches that email, a 6-digit code has been sent (valid for 5 minutes).",
+                )
+            except Exception as e:
+                logger.exception("OTP request failed")
+                print("OTP ERROR:", type(e).__name__, e, flush=True)
+                messages.error(request, "Could not send the code. Please try again.")
 
         elif action == "verify_otp":
             active_tab = "verify"
