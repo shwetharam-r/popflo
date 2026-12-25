@@ -212,7 +212,7 @@ def auth_view(request):
             except Exception as e:
                 logger.exception("OTP request failed")
                 print("OTP ERROR:", type(e).__name__, e, flush=True)
-                messages.error(request, "Could not send the code. Please try again.")
+                messages.error(request, f"OTP ERROR: {type(e).__name__}: {e}")
 
         elif action == "verify_otp":
             active_tab = "verify"
